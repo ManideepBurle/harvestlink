@@ -1,86 +1,60 @@
-import React, { useState } from 'react';
-import { Booking, BookingStatus as StatusType } from '../types';
-import { getBookings, updateBookingStatus } from '../services/bookingService';
+import { useState } from 'react'
+import { getBookings, updateBookingStatus } from '../services/bookingService'
+import { getCurrentUser } from '../services/authService'
+import type { BookingStatus as BookingStatusType } from '../types'
 
-interface BookingStatusProps {
-  bookings?: Booking[];
-  farmerIdFilter?: string;
-  buyerEmailFilter?: string;
-  allowFarmerActions?: boolean;
-}
+export function BookingStatus() {
+  const user = getCurrentUser()
+  const [bookings, setBookings] = useState(() => getBookings())
+  const [error, setError] = useState('')
+  const isFarmer = user?.role === 'farmer'
+  const filtered = bookings.filter((booking) => isFarmer
+    ? booking.farmerId === user.id
+    : booking.buyerId === user?.id || booking.buyerEmail.toLowerCase() === user?.email.toLowerCase())
 
-export const BookingStatus: React.FC<BookingStatusProps> = ({
-  bookings: externalBookings,
-  farmerIdFilter,
-  buyerEmailFilter,
-  allowFarmerActions = false,
-}) => {
-  const [localBookings, setLocalBookings] = useState<Booking[]>(() => getBookings());
-  const list = externalBookings ?? localBookings;
-
-  const filtered = list.filter((b) => {
-    if (farmerIdFilter && b.farmerId !== farmerIdFilter) return false;
-    if (buyerEmailFilter && b.buyerEmail.toLowerCase() !== buyerEmailFilter.toLowerCase()) {
-      return false;
+  function changeStatus(id: string, status: BookingStatusType) {
+    setError('')
+    try {
+      updateBookingStatus(id, status)
+      setBookings(getBookings())
+    } catch (statusError) {
+      setError(statusError instanceof Error ? statusError.message : 'Unable to update this booking.')
     }
-    return true;
-  });
+  }
 
-  const handleStatusChange = (id: string, status: StatusType) => {
-    updateBookingStatus(id, status);
-    setLocalBookings(getBookings());
-  };
-
-  if (filtered.length === 0) {
-    return <p className="text-sm text-gray-500">No bookings found yet.</p>;
+  if (!filtered.length) {
+    return <section className="empty-state"><h1>No bookings yet</h1><p>Your booking requests will appear here.</p></section>
   }
 
   return (
-    <div className="space-y-3">
-      {filtered.map((booking) => (
-        <div
-          key={booking.id}
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white p-4"
-        >
-          <div>
-            <p className="font-semibold text-gray-900">
-              {booking.cropName} — {booking.quantityKg} kg (₹{booking.totalPrice})
-            </p>
-            <p className="text-xs text-gray-600">
-              Buyer: {booking.buyerName} ({booking.buyerEmail}) • Farmer: {booking.farmerName}
-            </p>
-            {booking.pickupOrDeliveryNote && (
-              <p className="mt-1 text-xs text-gray-500">Note: {booking.pickupOrDeliveryNote}</p>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium uppercase text-gray-800">
-              {booking.status}
-            </span>
-
-            {allowFarmerActions && booking.status === 'pending' && (
-              <button
-                type="button"
-                onClick={() => handleStatusChange(booking.id, 'confirmed')}
-                className="rounded bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-700"
-              >
-                Confirm
-              </button>
-            )}
-
-            {booking.status !== 'cancelled' && booking.status !== 'completed' && (
-              <button
-                type="button"
-                onClick={() => handleStatusChange(booking.id, 'cancelled')}
-                className="rounded border border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
-              >
-                Cancel
-              </button>
-            )}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-};
+    <section className="booking-page">
+      <span className="eyebrow">{isFarmer ? 'INCOMING REQUESTS' : 'YOUR PRE-ORDERS'}</span>
+      <h1>Bookings</h1>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="booking-list">
+        {filtered.map((booking) => (
+          <article key={booking.id} className="booking-item">
+            <div className="booking-item-details">
+              <strong>{booking.cropName} · {booking.quantityKg} kg · ₹{booking.totalPrice.toFixed(2)}</strong>
+              <span>Ref {booking.id} · {isFarmer ? `Buyer: ${booking.buyerName} (${booking.buyerEmail})` : `Farmer: ${booking.farmerName}`}</span>
+              {booking.pickupOrDeliveryNote && <span>Note: {booking.pickupOrDeliveryNote}</span>}
+              <span>Requested {new Date(booking.createdAt).toLocaleDateString()}</span>
+            </div>
+            <div className="booking-actions">
+              <span className={`status-pill status-pill--${booking.status}`}>{booking.status}</span>
+              {isFarmer && booking.status === 'pending' && (
+                <button className="button button--primary" type="button" onClick={() => changeStatus(booking.id, 'confirmed')}>Confirm</button>
+              )}
+              {isFarmer && booking.status === 'confirmed' && (
+                <button className="button button--secondary" type="button" onClick={() => changeStatus(booking.id, 'completed')}>Complete</button>
+              )}
+              {(booking.status === 'pending' || booking.status === 'confirmed') && (
+                <button className="button button--secondary" type="button" onClick={() => changeStatus(booking.id, 'cancelled')}>Cancel</button>
+              )}
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  )
+}

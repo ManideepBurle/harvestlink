@@ -7,6 +7,7 @@ export interface AuthUser {
   role: UserRole;
   phone?: string;
   location?: string;
+  farmName?: string;
 }
 
 export interface Farmer {

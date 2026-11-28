@@ -1,21 +1,26 @@
 import { Link } from 'react-router-dom'
-import type { Harvest } from '../features/types'
+import type { HarvestListing } from '../features/types'
 
-export function ProductCard({ harvest }: { harvest: Harvest }) {
+export function ProductCard({ listing }: { listing: HarvestListing }) {
+  const harvestDate = new Date(listing.harvestDate)
+  const formattedDate = Number.isNaN(harvestDate.getTime())
+    ? 'Date to be confirmed'
+    : harvestDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+
   return (
     <article className="product-card">
-      <Link className="product-image-link" to={`/products/${harvest.id}`} aria-label={`View ${harvest.name}`}>
-        <img className="product-image" src={harvest.imageUrl} alt={harvest.name} />
-        <span className="image-tag">{harvest.category}</span>
+      <Link className="product-image-link" to={`/products/${listing.id}`} aria-label={`View ${listing.cropName}`}>
+        <img className="product-image" src={listing.photoUrl ?? '/favicon.svg'} alt={listing.cropName} />
+        <span className="image-tag">{listing.category ?? 'Harvest'}</span>
       </Link>
       <div className="product-card-body">
         <div className="product-title-row">
-          <h3><Link to={`/products/${harvest.id}`}>{harvest.name}</Link></h3>
-          <span className="product-price">${harvest.price}<small> / {harvest.unit}</small></span>
+          <h3><Link to={`/products/${listing.id}`}>{listing.cropName}</Link></h3>
+          <span className="product-price">₹{listing.pricePerKg}<small> / kg</small></span>
         </div>
-        <p className="product-location">{harvest.location}</p>
-        <p className="product-description">{harvest.description}</p>
-        <Link className="text-link" to={`/farmers/${harvest.farmerId}`}>Meet the farmer <span aria-hidden="true">→</span></Link>
+        <p className="product-location">{listing.location} · Harvest {formattedDate}</p>
+        <p className="product-description">{listing.notes ?? `${listing.availableKg} kg available from ${listing.farmName}.`}</p>
+        <Link className="text-link" to={`/farmers/${listing.farmerId}`}>Meet {listing.farmerName} <span aria-hidden="true">→</span></Link>
       </div>
     </article>
   )

@@ -1,4 +1,4 @@
-import { Booking, Farmer, HarvestListing } from '../types';
+import type { Booking, Farmer, HarvestListing } from '../types';
 
 const daysFromNow = (days: number): string => {
   const date = new Date();
@@ -42,7 +42,7 @@ export const MOCK_LISTINGS: HarvestListing[] = [
     cropName: 'Desi Tomatoes',
     category: 'Vegetables',
     yieldKg: 250,
-    availableKg: 250,
+    availableKg: 230,
     pricePerKg: 35,
     harvestDate: daysFromNow(3),
     photoUrl:

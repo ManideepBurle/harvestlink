@@ -1,62 +1,116 @@
-import { MOCK_FARMERS, MOCK_LISTINGS } from '../data/mockData';
-import { Farmer, HarvestListing } from '../types';
+import { MOCK_FARMERS, MOCK_LISTINGS } from '../data/mockData'
+import type { Farmer, HarvestListing } from '../types'
 
-const LISTINGS_KEY = 'harvestlink_listings_v1';
+const LISTINGS_KEY = 'harvestlink_listings_v1'
 
-function seedAndReadListings(): HarvestListing[] {
-  const raw = localStorage.getItem(LISTINGS_KEY);
-  if (!raw) {
-    localStorage.setItem(LISTINGS_KEY, JSON.stringify(MOCK_LISTINGS));
-    return [...MOCK_LISTINGS];
+function readListings(): HarvestListing[] {
+  const raw = localStorage.getItem(LISTINGS_KEY)
+  if (raw === null) {
+    writeListings(MOCK_LISTINGS)
+    return [...MOCK_LISTINGS]
   }
-  try {
-    return JSON.parse(raw) as HarvestListing[];
-  } catch {
-    return [...MOCK_LISTINGS];
+
+  const listings: unknown = JSON.parse(raw)
+  if (!Array.isArray(listings)) {
+    throw new Error('Saved harvest listings are invalid. Clear the HarvestLink listing data and try again.')
   }
+  return listings as HarvestListing[]
 }
 
 function writeListings(listings: HarvestListing[]): void {
-  localStorage.setItem(LISTINGS_KEY, JSON.stringify(listings));
+  localStorage.setItem(LISTINGS_KEY, JSON.stringify(listings))
+}
+
+function createListingId(): string {
+  const id = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
+  return `listing-${id}`
 }
 
 export function getListings(): HarvestListing[] {
-  return seedAndReadListings();
+  return readListings()
 }
 
 export function getListingById(id: string): HarvestListing | undefined {
-  return seedAndReadListings().find((item) => item.id === id);
+  return readListings().find((listing) => listing.id === id)
 }
 
 export function getFarmers(): Farmer[] {
-  return [...MOCK_FARMERS];
+  const savedFarmers = readListings().reduce<Farmer[]>((farmers, listing) => {
+    if (!farmers.some((farmer) => farmer.id === listing.farmerId)) {
+      const existing = MOCK_FARMERS.find((farmer) => farmer.id === listing.farmerId)
+      farmers.push(existing ?? {
+        id: listing.farmerId,
+        name: listing.farmerName,
+        farmName: listing.farmName,
+        location: listing.location,
+        bio: '',
+        landPhotoUrls: [],
+      })
+    }
+    return farmers
+  }, [])
+  return savedFarmers
+}
+
+export function getFarmerById(id: string): Farmer | undefined {
+  return getFarmers().find((farmer) => farmer.id === id)
+}
+
+export function getListingsByFarmer(farmerId: string): HarvestListing[] {
+  return readListings().filter((listing) => listing.farmerId === farmerId)
 }
 
 export function addListing(
-  newListing: Omit<HarvestListing, 'id'> & { id?: string }
+  input: Omit<HarvestListing, 'id' | 'availableKg'> & {
+    id?: string
+    availableKg?: number
+  },
 ): HarvestListing {
-  const current = seedAndReadListings();
-  const created: HarvestListing = {
-    ...newListing,
-    id: newListing.id ?? `listing-${Date.now()}`,
-    availableKg: newListing.availableKg ?? newListing.yieldKg,
-  };
-  const updated = [created, ...current];
-  writeListings(updated);
-  return created;
+  if (!input.cropName.trim() || !input.farmerId.trim() || !input.farmerName.trim() ||
+      !input.farmName.trim() || !input.location.trim()) {
+    throw new Error('Crop, farmer, farm name, and location are required to publish a listing.')
+  }
+  if (!Number.isFinite(input.yieldKg) || input.yieldKg <= 0 ||
+      !Number.isFinite(input.pricePerKg) || input.pricePerKg <= 0) {
+    throw new Error('Yield and price must be greater than zero.')
+  }
+  if (input.availableKg !== undefined &&
+      (!Number.isFinite(input.availableKg) || input.availableKg < 0 || input.availableKg > input.yieldKg)) {
+    throw new Error('Available quantity must be between zero and the total yield.')
+  }
+  const harvestDate = new Date(input.harvestDate)
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const lastAllowedDate = new Date(today)
+  lastAllowedDate.setDate(lastAllowedDate.getDate() + 7)
+  if (!Number.isFinite(harvestDate.getTime()) || harvestDate < today || harvestDate > lastAllowedDate) {
+    throw new Error('Harvest date must be within the next seven days.')
+  }
+
+  const listings = readListings()
+  const listing: HarvestListing = {
+    ...input,
+    id: input.id ?? createListingId(),
+    availableKg: input.availableKg ?? input.yieldKg,
+  }
+  writeListings([listing, ...listings])
+  return listing
 }
 
-export function decreaseListingQuantity(listingId: string, qtyKg: number): HarvestListing | null {
-  const current = seedAndReadListings();
-  let updatedItem: HarvestListing | null = null;
+export function adjustListingQuantity(listingId: string, deltaKg: number): HarvestListing {
+  if (!Number.isInteger(deltaKg) || deltaKg === 0) {
+    throw new Error('Inventory adjustment must be a non-zero number.')
+  }
+  const listings = readListings()
+  const listing = listings.find((item) => item.id === listingId)
+  if (!listing) throw new Error('Harvest listing not found.')
 
-  const next = current.map((item) => {
-    if (item.id !== listingId) return item;
-    const nextAvailable = Math.max(0, item.availableKg - qtyKg);
-    updatedItem = { ...item, availableKg: nextAvailable };
-    return updatedItem;
-  });
+  const availableKg = listing.availableKg + deltaKg
+  if (availableKg < 0 || availableKg > listing.yieldKg) {
+    throw new Error('The requested quantity exceeds the available harvest.')
+  }
 
-  writeListings(next);
-  return updatedItem;
+  const updated = { ...listing, availableKg }
+  writeListings(listings.map((item) => item.id === listingId ? updated : item))
+  return updated
 }

@@ -1,133 +1,68 @@
-import React, { useEffect, useState } from 'react';
-import { Booking, HarvestListing } from '../types';
-import { createBooking } from '../services/bookingService';
-import { getCurrentUser } from '../services/authService';
+import { useState, type FormEvent } from 'react'
+import type { HarvestListing } from '../types'
+import { getCurrentUser } from '../services/authService'
+import { createBooking } from '../services/bookingService'
 
-interface BookingFormProps {
-  listing: HarvestListing;
-  onBookingCreated?: (booking: Booking) => void;
-}
+export function BookingForm({ listing }: { listing: HarvestListing }) {
+  const [buyerName, setBuyerName] = useState(() => getCurrentUser()?.name ?? '')
+  const [buyerEmail, setBuyerEmail] = useState(() => getCurrentUser()?.email ?? '')
+  const [quantityKg, setQuantityKg] = useState(1)
+  const [note, setNote] = useState('')
+  const [confirmation, setConfirmation] = useState('')
+  const [error, setError] = useState('')
+  const estimatedTotal = quantityKg * listing.pricePerKg
 
-export const BookingForm: React.FC<BookingFormProps> = ({ listing, onBookingCreated }) => {
-  const currentUser = getCurrentUser();
-
-  const [buyerName, setBuyerName] = useState(currentUser?.name ?? '');
-  const [buyerEmail, setBuyerEmail] = useState(currentUser?.email ?? '');
-  const [quantityKg, setQuantityKg] = useState<number>(Math.min(5, listing.availableKg || 1));
-  const [note, setNote] = useState('');
-  const [submittedBooking, setSubmittedBooking] = useState<Booking | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (currentUser) {
-      setBuyerName((prev) => prev || currentUser.name);
-      setBuyerEmail((prev) => prev || currentUser.email);
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    try {
+      const currentUser = getCurrentUser()
+      const booking = createBooking({
+        listingId: listing.id,
+        buyerId: currentUser?.id,
+        buyerName,
+        buyerEmail,
+        quantityKg,
+        pickupOrDeliveryNote: note,
+      })
+      setConfirmation(`Pre-order ${booking.id} placed for ${booking.quantityKg} kg.`)
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : 'Unable to place this pre-order.')
     }
-  }, [currentUser]);
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-
-    if (!buyerName.trim() || !buyerEmail.trim()) {
-      setError('Please enter your name and email.');
-      return;
-    }
-    if (quantityKg <= 0 || quantityKg > listing.availableKg) {
-      setError(`Quantity must be between 1 and ${listing.availableKg} kg.`);
-      return;
-    }
-
-    const created = createBooking({
-      listingId: listing.id,
-      cropName: listing.cropName,
-      farmerId: listing.farmerId,
-      farmerName: listing.farmerName,
-      buyerId: currentUser?.id,
-      buyerName: buyerName.trim(),
-      buyerEmail: buyerEmail.trim(),
-      quantityKg,
-      pricePerKg: listing.pricePerKg,
-      pickupOrDeliveryNote: note.trim() || undefined,
-    });
-
-    setSubmittedBooking(created);
-    onBookingCreated?.(created);
-  };
-
-  const estimatedTotal = (quantityKg || 0) * listing.pricePerKg;
+  }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 rounded-lg border border-gray-200 bg-white p-4">
-      <h3 className="text-base font-semibold text-gray-900">
-        Pre-Order {listing.cropName} (₹{listing.pricePerKg}/kg)
-      </h3>
-
-      {error && <p className="text-sm text-red-600">{error}</p>}
-      {submittedBooking && (
-        <p className="rounded bg-green-50 p-2 text-sm text-green-800">
-          Booking #{submittedBooking.id} placed for {submittedBooking.quantityKg} kg!
-        </p>
-      )}
-
-      <div>
-        <label className="block text-sm font-medium text-gray-700">Your Name</label>
-        <input
-          type="text"
-          value={buyerName}
-          onChange={(e) => setBuyerName(e.target.value)}
-          required
-          className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm"
-        />
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-gray-700">Email</label>
-        <input
-          type="email"
-          value={buyerEmail}
-          onChange={(e) => setBuyerEmail(e.target.value)}
-          required
-          className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm"
-        />
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-gray-700">
-          Quantity (kg) — Available: {listing.availableKg} kg
-        </label>
+    <form onSubmit={handleSubmit} className="booking-form">
+      <h2>Pre-order {listing.cropName}</h2>
+      <p className="booking-price">₹{listing.pricePerKg} per kg · {listing.availableKg} kg available</p>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {confirmation && <p className="form-success" role="status">{confirmation}</p>}
+      <label>Your name
+        <input type="text" value={buyerName} onChange={(event) => setBuyerName(event.target.value)} required autoComplete="name" />
+      </label>
+      <label>Email
+        <input type="email" value={buyerEmail} onChange={(event) => setBuyerEmail(event.target.value)} required autoComplete="email" />
+      </label>
+      <label>Quantity (kg)
         <input
           type="number"
           min={1}
           max={listing.availableKg}
+          step={1}
           value={quantityKg}
-          onChange={(e) => setQuantityKg(Number(e.target.value))}
+          onChange={(event) => setQuantityKg(Number(event.target.value))}
           required
-          className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm"
         />
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-gray-700">Pickup / Delivery Note</label>
-        <input
-          type="text"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder="Optional instructions"
-          className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm"
-        />
-      </div>
-
-      <div className="flex items-center justify-between pt-2">
-        <span className="text-sm font-medium text-gray-800">Total: ₹{estimatedTotal}</span>
-        <button
-          type="submit"
-          disabled={listing.availableKg <= 0}
-          className="rounded bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
-        >
-          Confirm Pre-Order
+      </label>
+      <label>Pickup / delivery note
+        <input type="text" value={note} onChange={(event) => setNote(event.target.value)} placeholder="Optional instructions" />
+      </label>
+      <div className="booking-submit-row">
+        <strong>Total: ₹{estimatedTotal.toFixed(2)}</strong>
+        <button className="button button--primary" type="submit" disabled={listing.availableKg <= 0 || Boolean(confirmation)}>
+          {listing.availableKg <= 0 ? 'Sold out' : 'Confirm pre-order'}
         </button>
       </div>
     </form>
-  );
-};
+  )
+}
