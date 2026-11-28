@@ -133,13 +133,6 @@ export function ProductCard({ listing }: ProductCardProps) {
             <Link className="text-link" to={`/products/${listing.id}`}>
               View details <span aria-hidden="true">→</span>
             </Link>
-            <button
-              type="button"
-              className="journey-inline-link"
-              onClick={() => setShowJourney(true)}
-            >
-              Trace origin
-            </button>
           </div>
         </div>
       </article>

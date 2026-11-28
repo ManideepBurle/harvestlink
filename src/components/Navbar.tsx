@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { loginUser, logoutUser, updateUserDetails } from '../features/services/authService'
 import type { AuthUser, UserRole } from '../features/types'
@@ -10,6 +10,7 @@ interface NavbarProps {
 
 export function Navbar({ user, onUserChange }: NavbarProps) {
   const [showAuthModal, setShowAuthModal] = useState(false)
+  const [now, setNow] = useState<Date>(() => new Date())
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<UserRole>('shopper')
@@ -17,6 +18,11 @@ export function Navbar({ user, onUserChange }: NavbarProps) {
   const [location, setLocation] = useState('')
   const [farmName, setFarmName] = useState('')
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   function openProfile() {
     setName(user?.name ?? '')
@@ -67,9 +73,17 @@ export function Navbar({ user, onUserChange }: NavbarProps) {
           )}
           {user && <NavLink to="/bookings">Bookings</NavLink>}
         </nav>
-        <button className="header-cta" type="button" onClick={openProfile}>
-          {user ? `${user.name} · Profile` : 'Login / Save details'}
-        </button>
+        <div className="header-right-group">
+          <span className="location-pill market-clock" title="Live market date and time">
+            <span aria-hidden="true">🕒</span>
+            {now.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+            {' · '}
+            {now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+          </span>
+          <button className="header-cta" type="button" onClick={openProfile}>
+            {user ? `${user.name} · Profile` : 'Login / Save details'}
+          </button>
+        </div>
       </header>
 
       {showAuthModal && (

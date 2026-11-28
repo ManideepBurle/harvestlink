@@ -36,13 +36,12 @@ export function Marketplace() {
   const [showTracker, setShowTracker] = useState(false)
   const [customSteps, setCustomSteps] = useState<Record<string, number>>({})
 
-  // Live clock updating every second
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000)
     return () => window.clearInterval(timer)
   }, [])
 
-  // Detect newly added products from Farmer side (same tab or cross-tab localStorage)
+  // Detect newly added products from Farmer side
   useEffect(() => {
     function syncListings() {
       const latest = getListings()
@@ -65,7 +64,6 @@ export function Marketplace() {
     }
   }, [])
 
-  // Auto-hide the floating bubble after 6 seconds
   useEffect(() => {
     if (!newProductAlert) return
     const timeout = window.setTimeout(() => setNewProductAlert(null), 6000)
@@ -142,23 +140,6 @@ export function Marketplace() {
           </div>
 
           <div className="market-toolbar">
-            <span
-              className="location-pill market-clock"
-              title="Live market time"
-            >
-              <span aria-hidden="true">🕒</span>
-              {now.toLocaleDateString(undefined, {
-                month: 'short',
-                day: 'numeric',
-              })}{' '}
-              ·{' '}
-              {now.toLocaleTimeString([], {
-                hour: '2-digit',
-                minute: '2-digit',
-                second: '2-digit',
-              })}
-            </span>
-
             <button
               type="button"
               className="button button--secondary"
