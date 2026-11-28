@@ -1,9 +1,25 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ProductCard } from '../../components/ProductCard'
 import { getListings } from '../services/harvestService'
+import type { HarvestListing } from '../types'
 
 export function Marketplace() {
-  const listings = getListings()
+  const [listings, setListings] = useState<HarvestListing[]>([])
+  const [loaded, setLoaded] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    getListings().then((items) => {
+      if (active) setListings(items)
+    }).catch((loadError: unknown) => {
+      if (active) setError(loadError instanceof Error ? loadError.message : 'Unable to load harvests.')
+    }).finally(() => {
+      if (active) setLoaded(true)
+    })
+    return () => { active = false }
+  }, [])
 
   return (
     <>
@@ -26,7 +42,11 @@ export function Marketplace() {
           <span className="location-pill"><span aria-hidden="true">⌖</span> Bay Area, California</span>
         </div>
         <div className="product-grid">
-          {listings.length
+          {error
+            ? <p className="form-error" role="alert">{error}</p>
+            : !loaded
+              ? <p className="empty-state" aria-live="polite">Loading harvests…</p>
+            : listings.length
             ? listings.map((listing) => <ProductCard key={listing.id} listing={listing} />)
             : <p className="empty-state">No harvests are listed yet. Check back soon.</p>}
         </div>

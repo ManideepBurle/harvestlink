@@ -1,12 +1,39 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getBookings } from '../services/bookingService'
 import { getCurrentUser } from '../services/authService'
 import { getListingsByFarmer } from '../services/harvestService'
+import type { AuthUser, Booking, HarvestListing } from '../types'
 
 export function FarmerDashboard() {
-  const user = getCurrentUser()
-  const listings = user ? getListingsByFarmer(user.id) : []
-  const bookings = user ? getBookings().filter((booking) => booking.farmerId === user.id) : []
+  const [user, setUser] = useState<AuthUser | null>(null)
+  const [listings, setListings] = useState<HarvestListing[]>([])
+  const [bookings, setBookings] = useState<Booking[]>([])
+  const [loaded, setLoaded] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    getCurrentUser().then(async (currentUser) => {
+      if (!active) return
+      setUser(currentUser)
+      if (!currentUser) return
+      const [currentListings, currentBookings] = await Promise.all([
+        getListingsByFarmer(currentUser.id),
+        getBookings(),
+      ])
+      if (!active) return
+      setListings(currentListings)
+      setBookings(currentBookings.filter((booking) => booking.farmerId === currentUser.id))
+    }).catch((loadError: unknown) => {
+      if (active) setError(loadError instanceof Error ? loadError.message : 'Unable to load the farmer dashboard.')
+    }).finally(() => {
+      if (active) setLoaded(true)
+    })
+    return () => { active = false }
+  }, [])
+
+  if (!loaded) return <section className="empty-state" aria-live="polite">Loading farmer dashboard…</section>
 
   return (
     <section className="dashboard">
@@ -23,6 +50,7 @@ export function FarmerDashboard() {
         <div><span>Incoming pre-orders</span><strong>{bookings.length}</strong></div>
         <div><span>Pending requests</span><strong>{bookings.filter((booking) => booking.status === 'pending').length}</strong></div>
       </div>
+      {error && <p className="form-error" role="alert">{error}</p>}
       <div className="section-heading">
         <div><span className="eyebrow">WHAT’S GROWING</span><h2>Your listings</h2></div>
         <Link className="text-link" to="/farmer/voice-listing">Create with your voice →</Link>

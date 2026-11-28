@@ -1,15 +1,40 @@
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ProductCard } from '../../components/ProductCard'
 import { getFarmerById, getListingsByFarmer } from '../services/harvestService'
+import type { Farmer, HarvestListing } from '../types'
 
 export function FarmerProfile() {
   const { farmerId = '' } = useParams()
-  const farmer = getFarmerById(farmerId)
+  const [farmer, setFarmer] = useState<Farmer>()
+  const [listings, setListings] = useState<HarvestListing[]>([])
+  const [loaded, setLoaded] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    setLoaded(false)
+    setError('')
+    getFarmerById(farmerId).then(async (result) => {
+      if (!active) return
+      setFarmer(result)
+      setListings(result ? await getListingsByFarmer(result.id) : [])
+    }).catch((loadError: unknown) => {
+      if (active) setError(loadError instanceof Error ? loadError.message : 'Unable to load this farmer.')
+    }).finally(() => {
+      if (active) setLoaded(true)
+    })
+    return () => { active = false }
+  }, [farmerId])
+
+  if (error) {
+    return <section className="empty-state"><p className="form-error" role="alert">{error}</p><Link className="text-link" to="/">Back to marketplace</Link></section>
+  }
+  if (!loaded) return <section className="empty-state" aria-live="polite">Loading farmer…</section>
   if (!farmer) {
     return <section className="empty-state"><h1>Farmer not found</h1><Link className="text-link" to="/">Back to marketplace</Link></section>
   }
 
-  const listings = getListingsByFarmer(farmer.id)
   return (
     <section className="profile-page">
       <div className="profile-intro">

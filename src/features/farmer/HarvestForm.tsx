@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '../../components/Button'
 import { getCurrentUser } from '../services/authService'
@@ -14,14 +14,20 @@ function localDateString(date: Date): string {
 export function HarvestForm() {
   const navigate = useNavigate()
   const location = useLocation()
-  const user = getCurrentUser()
+  const [user, setUser] = useState<Awaited<ReturnType<typeof getCurrentUser>>>(null)
   const [error, setError] = useState('')
   const initialDescription = typeof location.state?.description === 'string' ? location.state.description : ''
   const today = localDateString(new Date())
   const maxDate = new Date()
   maxDate.setDate(maxDate.getDate() + 7)
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    getCurrentUser().then(setUser).catch((loadError: unknown) => {
+      setError(loadError instanceof Error ? loadError.message : 'Unable to load your account.')
+    })
+  }, [])
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
     if (!user || user.role !== 'farmer' || !user.farmName) {
@@ -45,7 +51,7 @@ export function HarvestForm() {
     }
 
     try {
-      addListing({
+      await addListing({
         farmerId: user.id,
         farmerName: user.name,
         farmName: user.farmName,

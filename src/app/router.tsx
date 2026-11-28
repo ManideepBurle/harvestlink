@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom'
 import { App } from './App'
 import { BookingStatus } from '../features/bookings/BookingStatus'
@@ -8,15 +9,29 @@ import { FarmerProfile } from '../features/marketplace/FarmerProfile'
 import { Marketplace } from '../features/marketplace/Marketplace'
 import { ProductDetails } from '../features/marketplace/ProductDetails'
 import { getCurrentUser } from '../features/services/authService'
-import type { UserRole } from '../features/types'
+import type { AuthUser, UserRole } from '../features/types'
 
-function RequireRole({ role }: { role: UserRole }) {
-  const user = getCurrentUser()
-  return user?.role === role ? <Outlet /> : <Navigate to="/" replace />
-}
+function RequireUser({ role }: { role?: UserRole }) {
+  const [user, setUser] = useState<AuthUser | null>(null)
+  const [loaded, setLoaded] = useState(false)
+  const [error, setError] = useState('')
 
-function RequireUser() {
-  return getCurrentUser() ? <Outlet /> : <Navigate to="/" replace />
+  useEffect(() => {
+    let active = true
+    getCurrentUser().then((currentUser) => {
+      if (active) setUser(currentUser)
+    }).catch((loadError: unknown) => {
+      if (active) setError(loadError instanceof Error ? loadError.message : 'Unable to verify your account.')
+    }).finally(() => {
+      if (active) setLoaded(true)
+    })
+    return () => { active = false }
+  }, [])
+
+  if (!loaded) return <p className="empty-state" aria-live="polite">Checking your account…</p>
+  if (error) return <p className="form-error" role="alert">{error}</p>
+  if (!user || (role && user.role !== role)) return <Navigate to="/" replace />
+  return <Outlet />
 }
 
 export const router = createBrowserRouter([
@@ -28,7 +43,7 @@ export const router = createBrowserRouter([
       { path: 'products/:productId', element: <ProductDetails /> },
       { path: 'farmers/:farmerId', element: <FarmerProfile /> },
       {
-        element: <RequireRole role="farmer" />,
+        element: <RequireUser role="farmer" />,
         children: [
           { path: 'farmer', element: <FarmerDashboard /> },
           { path: 'farmer/harvest/new', element: <HarvestForm /> },

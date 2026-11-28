@@ -1,27 +1,47 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { getBookings, updateBookingStatus } from '../services/bookingService'
 import { getCurrentUser } from '../services/authService'
-import type { BookingStatus as BookingStatusType } from '../types'
+import type { AuthUser, Booking, BookingStatus as BookingStatusType } from '../types'
 
 export function BookingStatus() {
-  const user = getCurrentUser()
-  const [bookings, setBookings] = useState(() => getBookings())
+  const [user, setUser] = useState<AuthUser | null>(null)
+  const [bookings, setBookings] = useState<Booking[]>([])
+  const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    Promise.all([getCurrentUser(), getBookings()]).then(([currentUser, currentBookings]) => {
+      if (!active) return
+      setUser(currentUser)
+      setBookings(currentBookings)
+    }).catch((loadError: unknown) => {
+      if (active) setError(loadError instanceof Error ? loadError.message : 'Unable to load bookings.')
+    }).finally(() => {
+      if (active) setLoaded(true)
+    })
+    return () => { active = false }
+  }, [])
+
   const isFarmer = user?.role === 'farmer'
   const filtered = bookings.filter((booking) => isFarmer
     ? booking.farmerId === user.id
     : booking.buyerId === user?.id || booking.buyerEmail.toLowerCase() === user?.email.toLowerCase())
 
-  function changeStatus(id: string, status: BookingStatusType) {
+  async function changeStatus(id: string, status: BookingStatusType) {
     setError('')
     try {
-      updateBookingStatus(id, status)
-      setBookings(getBookings())
+      await updateBookingStatus(id, status)
+      setBookings(await getBookings())
     } catch (statusError) {
       setError(statusError instanceof Error ? statusError.message : 'Unable to update this booking.')
     }
   }
 
+  if (!loaded) return <section className="empty-state" aria-live="polite">Loading bookings…</section>
+  if (error && bookings.length === 0) {
+    return <section className="empty-state"><p className="form-error" role="alert">{error}</p></section>
+  }
   if (!filtered.length) {
     return <section className="empty-state"><h1>No bookings yet</h1><p>Your booking requests will appear here.</p></section>
   }

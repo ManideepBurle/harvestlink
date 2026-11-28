@@ -1,16 +1,40 @@
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { BookingForm } from '../bookings/BookingForm'
 import { getFarmerById, getListingById } from '../services/harvestService'
+import type { Farmer, HarvestListing } from '../types'
 
 export function ProductDetails() {
   const { productId = '' } = useParams()
-  const listing = getListingById(productId)
+  const [listing, setListing] = useState<HarvestListing | undefined>()
+  const [farmer, setFarmer] = useState<Farmer | undefined>()
+  const [loaded, setLoaded] = useState(false)
+  const [error, setError] = useState('')
 
+  useEffect(() => {
+    let active = true
+    setLoaded(false)
+    setError('')
+    getListingById(productId).then(async (result) => {
+      if (!active) return
+      setListing(result)
+      setFarmer(result ? await getFarmerById(result.farmerId) : undefined)
+    }).catch((loadError: unknown) => {
+      if (active) setError(loadError instanceof Error ? loadError.message : 'Unable to load this harvest.')
+    }).finally(() => {
+      if (active) setLoaded(true)
+    })
+    return () => { active = false }
+  }, [productId])
+
+  if (error) {
+    return <section className="empty-state"><p className="form-error" role="alert">{error}</p><Link className="text-link" to="/">Back to marketplace</Link></section>
+  }
+  if (!loaded) return <section className="empty-state" aria-live="polite">Loading harvest…</section>
   if (!listing) {
     return <section className="empty-state"><h1>Harvest not found</h1><Link className="text-link" to="/">Back to marketplace</Link></section>
   }
 
-  const farmer = getFarmerById(listing.farmerId)
   const harvestDate = new Date(listing.harvestDate)
   const daysUntilHarvest = Math.ceil(
     (new Date(harvestDate.getFullYear(), harvestDate.getMonth(), harvestDate.getDate()).getTime() -
