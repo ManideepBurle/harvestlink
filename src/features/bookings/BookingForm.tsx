@@ -1,41 +1,133 @@
-import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Button } from '../../components/Button'
-import { createBooking } from '../services/bookingService'
-import type { Harvest } from '../types'
+import React, { useEffect, useState } from 'react';
+import { Booking, HarvestListing } from '../types';
+import { createBooking } from '../services/bookingService';
+import { getCurrentUser } from '../services/authService';
 
-export function BookingForm({ harvest }: { harvest: Harvest }) {
-  const navigate = useNavigate()
-  const [message, setMessage] = useState('')
+interface BookingFormProps {
+  listing: HarvestListing;
+  onBookingCreated?: (booking: Booking) => void;
+}
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const formData = new FormData(event.currentTarget)
-    const quantity = Number(formData.get('quantity'))
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > harvest.quantity) {
-      setMessage(`Choose a whole number between 1 and ${harvest.quantity}.`)
-      return
+export const BookingForm: React.FC<BookingFormProps> = ({ listing, onBookingCreated }) => {
+  const currentUser = getCurrentUser();
+
+  const [buyerName, setBuyerName] = useState(currentUser?.name ?? '');
+  const [buyerEmail, setBuyerEmail] = useState(currentUser?.email ?? '');
+  const [quantityKg, setQuantityKg] = useState<number>(Math.min(5, listing.availableKg || 1));
+  const [note, setNote] = useState('');
+  const [submittedBooking, setSubmittedBooking] = useState<Booking | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (currentUser) {
+      setBuyerName((prev) => prev || currentUser.name);
+      setBuyerEmail((prev) => prev || currentUser.email);
+    }
+  }, [currentUser]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    if (!buyerName.trim() || !buyerEmail.trim()) {
+      setError('Please enter your name and email.');
+      return;
+    }
+    if (quantityKg <= 0 || quantityKg > listing.availableKg) {
+      setError(`Quantity must be between 1 and ${listing.availableKg} kg.`);
+      return;
     }
 
-    const booking = createBooking({
-      harvestId: harvest.id,
-      buyerName: String(formData.get('buyerName')).trim(),
-      quantity,
-      pickupDate: String(formData.get('pickupDate')),
-    })
-    navigate(`/bookings/${booking.id}`)
-  }
+    const created = createBooking({
+      listingId: listing.id,
+      cropName: listing.cropName,
+      farmerId: listing.farmerId,
+      farmerName: listing.farmerName,
+      buyerId: currentUser?.id,
+      buyerName: buyerName.trim(),
+      buyerEmail: buyerEmail.trim(),
+      quantityKg,
+      pricePerKg: listing.pricePerKg,
+      pickupOrDeliveryNote: note.trim() || undefined,
+    });
+
+    setSubmittedBooking(created);
+    onBookingCreated?.(created);
+  };
+
+  const estimatedTotal = (quantityKg || 0) * listing.pricePerKg;
 
   return (
-    <form className="booking-form" onSubmit={handleSubmit}>
-      <h2>Reserve your harvest</h2>
-      <label>Your name<input name="buyerName" required autoComplete="name" /></label>
-      <div className="form-row">
-        <label>Quantity<input name="quantity" type="number" min="1" max={harvest.quantity} defaultValue="1" required /></label>
-        <label>Pickup date<input name="pickupDate" type="date" min={new Date().toISOString().slice(0, 10)} required /></label>
+    <form onSubmit={handleSubmit} className="space-y-4 rounded-lg border border-gray-200 bg-white p-4">
+      <h3 className="text-base font-semibold text-gray-900">
+        Pre-Order {listing.cropName} (₹{listing.pricePerKg}/kg)
+      </h3>
+
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      {submittedBooking && (
+        <p className="rounded bg-green-50 p-2 text-sm text-green-800">
+          Booking #{submittedBooking.id} placed for {submittedBooking.quantityKg} kg!
+        </p>
+      )}
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700">Your Name</label>
+        <input
+          type="text"
+          value={buyerName}
+          onChange={(e) => setBuyerName(e.target.value)}
+          required
+          className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm"
+        />
       </div>
-      {message && <p className="form-error" role="alert">{message}</p>}
-      <Button type="submit">Request this harvest <span aria-hidden="true">→</span></Button>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700">Email</label>
+        <input
+          type="email"
+          value={buyerEmail}
+          onChange={(e) => setBuyerEmail(e.target.value)}
+          required
+          className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm"
+        />
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700">
+          Quantity (kg) — Available: {listing.availableKg} kg
+        </label>
+        <input
+          type="number"
+          min={1}
+          max={listing.availableKg}
+          value={quantityKg}
+          onChange={(e) => setQuantityKg(Number(e.target.value))}
+          required
+          className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm"
+        />
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700">Pickup / Delivery Note</label>
+        <input
+          type="text"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Optional instructions"
+          className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm"
+        />
+      </div>
+
+      <div className="flex items-center justify-between pt-2">
+        <span className="text-sm font-medium text-gray-800">Total: ₹{estimatedTotal}</span>
+        <button
+          type="submit"
+          disabled={listing.availableKg <= 0}
+          className="rounded bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+        >
+          Confirm Pre-Order
+        </button>
+      </div>
     </form>
-  )
-}
+  );
+};

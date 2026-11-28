@@ -1,18 +1,27 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '../../components/Button'
 import { addHarvest } from '../services/harvestService'
 import type { Harvest } from '../types'
 
 export function HarvestForm() {
   const navigate = useNavigate()
+  const location = useLocation()
   const [error, setError] = useState('')
+  const initialDescription = typeof location.state?.description === 'string' ? location.state.description : ''
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     const price = Number(data.get('price'))
     const quantity = Number(data.get('quantity'))
+    const name = String(data.get('name')).trim()
+    const description = String(data.get('description')).trim()
+    const locationName = String(data.get('location')).trim()
+    if (!name || !description || !locationName) {
+      setError('Complete the harvest name, description, and farm location.')
+      return
+    }
     if (!Number.isFinite(price) || price <= 0 || !Number.isInteger(quantity) || quantity < 1) {
       setError('Enter a price greater than zero and a whole-number quantity.')
       return
@@ -20,13 +29,13 @@ export function HarvestForm() {
 
     const harvest: Harvest = {
       id: `harvest-${Date.now()}`,
-      name: String(data.get('name')).trim(),
-      description: String(data.get('description')).trim(),
+      name,
+      description,
       category: String(data.get('category')),
       price,
       unit: String(data.get('unit')),
       quantity,
-      location: String(data.get('location')).trim(),
+      location: locationName,
       farmerId: 'maria-garcia',
       imageUrl: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=900&q=85',
       availableFrom: 'Today',
@@ -40,7 +49,7 @@ export function HarvestForm() {
       <span className="eyebrow">SHARE WHAT’S GROWING</span><h1>List a harvest</h1><p>Tell your neighbors what’s fresh and ready to pick up.</p>
       <form className="booking-form listing-form" onSubmit={handleSubmit}>
         <label>Harvest name<input name="name" placeholder="e.g. Heirloom tomatoes" required /></label>
-        <label>Description<textarea name="description" rows={3} placeholder="What makes this harvest special?" required /></label>
+        <label>Description<textarea name="description" rows={3} defaultValue={initialDescription} placeholder="What makes this harvest special?" required /></label>
         <div className="form-row">
           <label>Category<select name="category" defaultValue="Vegetables"><option>Vegetables</option><option>Fruit</option><option>Herbs</option><option>Flowers</option><option>Other</option></select></label>
           <label>Unit<select name="unit" defaultValue="lb"><option>lb</option><option>bunch</option><option>basket</option><option>dozen</option></select></label>
