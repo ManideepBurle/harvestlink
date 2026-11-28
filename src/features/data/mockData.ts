@@ -1,71 +1,86 @@
-import type { Booking, Farmer, Harvest } from '../types'
+import { Booking, Farmer, HarvestListing } from '../types';
 
-export const farmers: Farmer[] = [
+const daysFromNow = (days: number): string => {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return date.toISOString();
+};
+
+export const MOCK_FARMERS: Farmer[] = [
   {
-    id: 'maria-garcia',
-    name: 'Maria Garcia',
-    location: 'Half Moon Bay, CA',
-    bio: 'A third-generation grower tending a small coastal farm with care for the soil and the seasons.',
-    avatarUrl: 'https://images.unsplash.com/photo-1551836022-d5d88e9218df?auto=format&fit=crop&w=160&q=80',
+    id: 'farmer-1',
+    name: 'Ramesh Reddy',
+    farmName: 'Green Valley Organics',
+    location: 'Chevella, Telangana',
+    bio: 'Growing heirloom vegetables and seasonal greens using drip irrigation and compost.',
+    landPhotoUrls: [
+      'https://images.unsplash.com/photo-1500937355599-246da7fe4d78?auto=format&fit=crop&w=800&q=80',
+      'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?auto=format&fit=crop&w=800&q=80',
+    ],
+    rating: 4.8,
   },
   {
-    id: 'james-lee',
-    name: 'James Lee',
-    location: 'Palo Alto, CA',
-    bio: 'Growing vibrant, chemical-free vegetables for neighbors across the Bay Area.',
-    avatarUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=160&q=80',
+    id: 'farmer-2',
+    name: 'Kavitha Rao',
+    farmName: 'Deccan Sun Orchard',
+    location: 'Shadnagar, Telangana',
+    bio: 'Family-run farm focused on sweet corn, okra, and chemical-free produce.',
+    landPhotoUrls: [
+      'https://images.unsplash.com/photo-1464226184884-fa280b87c399?auto=format&fit=crop&w=800&q=80',
+    ],
+    rating: 4.9,
   },
-]
+];
 
-export const harvests: Harvest[] = [
+export const MOCK_LISTINGS: HarvestListing[] = [
   {
-    id: 'heirloom-tomatoes',
-    name: 'Heirloom tomatoes',
-    description: 'Sun-ripened, mixed varieties picked fresh this morning.',
+    id: 'listing-1',
+    farmerId: 'farmer-1',
+    farmerName: 'Ramesh Reddy',
+    farmName: 'Green Valley Organics',
+    location: 'Chevella, Telangana',
+    cropName: 'Desi Tomatoes',
     category: 'Vegetables',
-    price: 4.5,
-    unit: 'lb',
-    quantity: 36,
-    location: 'Half Moon Bay, CA',
-    farmerId: 'maria-garcia',
-    imageUrl: 'https://images.unsplash.com/photo-1546094096-0df4bcaaa337?auto=format&fit=crop&w=900&q=85',
-    availableFrom: 'Today',
+    yieldKg: 250,
+    availableKg: 250,
+    pricePerKg: 35,
+    harvestDate: daysFromNow(3),
+    photoUrl:
+      'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=800&q=80',
+    notes: 'Vine-ripened, packed in crates on harvest morning.',
   },
   {
-    id: 'rainbow-carrots',
-    name: 'Rainbow carrots',
-    description: 'Sweet, colorful carrots harvested at their peak.',
-    category: 'Vegetables',
-    price: 3,
-    unit: 'bunch',
-    quantity: 24,
-    location: 'Palo Alto, CA',
-    farmerId: 'james-lee',
-    imageUrl: 'https://images.unsplash.com/photo-1445282768818-728615cc910a?auto=format&fit=crop&w=900&q=85',
-    availableFrom: 'Tomorrow',
+    id: 'listing-2',
+    farmerId: 'farmer-2',
+    farmerName: 'Kavitha Rao',
+    farmName: 'Deccan Sun Orchard',
+    location: 'Shadnagar, Telangana',
+    cropName: 'Sweet Corn',
+    category: 'Grains & Corn',
+    yieldKg: 400,
+    availableKg: 400,
+    pricePerKg: 28,
+    harvestDate: daysFromNow(5),
+    photoUrl:
+      'https://images.unsplash.com/photo-1551754655-cd27e38d2076?auto=format&fit=crop&w=800&q=80',
+    notes: 'Tender cobs harvested before sunrise.',
   },
-  {
-    id: 'strawberries',
-    name: 'Sweet strawberries',
-    description: 'Small-batch berries with a big, bright summer flavor.',
-    category: 'Fruit',
-    price: 6,
-    unit: 'basket',
-    quantity: 18,
-    location: 'Half Moon Bay, CA',
-    farmerId: 'maria-garcia',
-    imageUrl: 'https://images.unsplash.com/photo-1464965911861-746a04b4bca6?auto=format&fit=crop&w=900&q=85',
-    availableFrom: 'Today',
-  },
-]
+];
 
-export const bookings: Booking[] = [
+export const MOCK_BOOKINGS: Booking[] = [
   {
-    id: 'HL-2048',
-    harvestId: 'heirloom-tomatoes',
-    buyerName: 'Alex Morgan',
-    quantity: 2,
-    pickupDate: '2026-07-18',
+    id: 'booking-1',
+    listingId: 'listing-1',
+    cropName: 'Desi Tomatoes',
+    farmerId: 'farmer-1',
+    farmerName: 'Ramesh Reddy',
+    buyerId: 'user-demo-shopper',
+    buyerName: 'Ananya Sharma',
+    buyerEmail: 'ananya@example.com',
+    quantityKg: 20,
+    totalPrice: 700,
     status: 'confirmed',
+    createdAt: new Date().toISOString(),
+    pickupOrDeliveryNote: 'Morning pickup preferred',
   },
-]
+];

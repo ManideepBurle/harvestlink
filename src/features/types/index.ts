@@ -1,30 +1,55 @@
-export type Farmer = {
-  id: string
-  name: string
-  location: string
-  bio: string
-  avatarUrl: string
+export type UserRole = 'shopper' | 'farmer';
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  phone?: string;
+  location?: string;
 }
 
-export type Harvest = {
-  id: string
-  name: string
-  description: string
-  category: string
-  price: number
-  unit: string
-  quantity: number
-  location: string
-  farmerId: string
-  imageUrl: string
-  availableFrom: string
+export interface Farmer {
+  id: string;
+  name: string;
+  farmName: string;
+  location: string;
+  bio: string;
+  avatarUrl?: string;
+  landPhotoUrls: string[];
+  rating?: number;
 }
 
-export type Booking = {
-  id: string
-  harvestId: string
-  buyerName: string
-  quantity: number
-  pickupDate: string
-  status: 'pending' | 'confirmed' | 'completed'
+export interface HarvestListing {
+  id: string;
+  farmerId: string;
+  farmerName: string;
+  farmName: string;
+  location: string;
+  cropName: string;
+  category?: string;
+  yieldKg: number;
+  availableKg: number;
+  pricePerKg: number;
+  harvestDate: string; // ISO date string within 7 days
+  photoUrl?: string;
+  notes?: string;
+}
+
+export type BookingStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled';
+
+export interface Booking {
+  id: string;
+  listingId: string;
+  cropName: string;
+  farmerId: string;
+  farmerName: string;
+  buyerId: string;
+  buyerName: string;
+  buyerEmail: string;
+  quantityKg: number;
+  totalPrice: number;
+  status: BookingStatus;
+  createdAt: string;
+  pickupOrDeliveryNote?: string;
 }
