@@ -254,6 +254,98 @@ export async function getListingsByFarmer(farmerId: string): Promise<HarvestList
   return rows.map((row) => mapListing(row, listingFarmer))
 }
 
+function getValidatedHarvestDate(value: string): Date {
+  const harvestDate = new Date(value)
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const lastAllowedDate = new Date(today)
+  lastAllowedDate.setDate(lastAllowedDate.getDate() + 7)
+
+  if (!Number.isFinite(harvestDate.getTime()) || harvestDate < today || harvestDate > lastAllowedDate) {
+    throw new Error('Harvest date must be within the next seven days.')
+  }
+  return harvestDate
+}
+
+export async function updateListing(
+  listingId: string,
+  farmerId: string,
+  updates: Partial<Omit<HarvestListing, 'id' | 'farmerId'>>,
+): Promise<HarvestListing> {
+  const existing = await getListingWithFarmer(listingId)
+  if (!existing || existing.farmer.profileId !== farmerId) {
+    throw new Error('Harvest listing not found or access denied.')
+  }
+
+  const updated = { ...existing.listing, ...updates }
+  if (!updated.cropName.trim() || !updated.farmerName.trim() ||
+      !updated.farmName.trim() || !updated.location.trim()) {
+    throw new Error('Crop, farmer, farm name, and location are required.')
+  }
+  if (!Number.isFinite(updated.yieldKg) || updated.yieldKg <= 0 ||
+      !Number.isFinite(updated.availableKg) || updated.availableKg < 0 ||
+      updated.availableKg > updated.yieldKg ||
+      !Number.isFinite(updated.pricePerKg) || updated.pricePerKg <= 0) {
+    throw new Error('Check your yield, available quantity, and price.')
+  }
+
+  const harvestDate = getValidatedHarvestDate(updated.harvestDate)
+  const { data, error } = await supabase
+    .from('harvest_listings')
+    .update({
+      crop_name: updated.cropName.trim(),
+      category: updated.category ?? null,
+      yield_kg: updated.yieldKg,
+      available_kg: updated.availableKg,
+      price_per_kg: updated.pricePerKg,
+      harvest_date: harvestDate.toISOString(),
+      photo_url: updated.photoUrl ?? null,
+      notes: updated.notes?.trim() || null,
+    })
+    .eq('id', listingId)
+    .select('*')
+    .maybeSingle()
+  throwDatabaseError(error)
+  if (!data) throw new Error('Harvest listing not found or access denied.')
+
+  let listingFarmer = existing.farmer
+  if (updated.location.trim() !== existing.farmer.location) {
+    const location = updated.location.trim()
+    const { error: locationError } = await supabase
+      .from('farmers')
+      .update({ location })
+      .eq('id', existing.farmer.id)
+      .eq('profile_id', farmerId)
+    throwDatabaseError(locationError)
+    listingFarmer = { ...existing.farmer, location }
+  }
+
+  return mapListing(data, listingFarmer)
+}
+
+export async function restoreListing(
+  listing: HarvestListing,
+  farmerId: string,
+): Promise<HarvestListing> {
+  if (listing.farmerId !== farmerId) {
+    throw new Error('You cannot restore another farmer’s listing.')
+  }
+  return addListing(listing)
+}
+
+export async function deleteListing(listingId: string, farmerId: string): Promise<void> {
+  const { data, error: authError } = await supabase.auth.getUser()
+  throwDatabaseError(authError)
+  if (data.user?.id !== farmerId) {
+    throw new Error('You cannot delete another farmer’s listing.')
+  }
+
+  const { error } = await supabase.rpc('delete_listing', {
+    p_listing_id: listingId,
+  })
+  throwDatabaseError(error)
+}
+
 export async function addListing(
   input: Omit<HarvestListing, 'id' | 'availableKg'> & {
     id?: string
@@ -273,14 +365,7 @@ export async function addListing(
     throw new Error('Available quantity must be between zero and the total yield.')
   }
 
-  const harvestDate = new Date(input.harvestDate)
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const lastAllowedDate = new Date(today)
-  lastAllowedDate.setDate(lastAllowedDate.getDate() + 7)
-  if (!Number.isFinite(harvestDate.getTime()) || harvestDate < today || harvestDate > lastAllowedDate) {
-    throw new Error('Harvest date must be within the next seven days.')
-  }
+  const harvestDate = getValidatedHarvestDate(input.harvestDate)
 
   const { data: farmerData, error: farmerError } = await supabase
     .from('farmers')

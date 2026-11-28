@@ -21,6 +21,7 @@ interface NavbarProps {
 export function Navbar({ user, onUserChange, passwordRecovery, onPasswordRecoveryComplete }: NavbarProps) {
   const [showAuthModal, setShowAuthModal] = useState(false)
   const [mode, setMode] = useState<'signin' | 'signup'>('signin')
+  const [now, setNow] = useState<Date>(() => new Date())
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -45,6 +46,11 @@ export function Navbar({ user, onUserChange, passwordRecovery, onPasswordRecover
       setShowAuthModal(true)
     }
   }, [passwordRecovery])
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   function openProfile() {
     setMode('signin')
@@ -157,9 +163,17 @@ export function Navbar({ user, onUserChange, passwordRecovery, onPasswordRecover
           )}
           {user && <NavLink to="/bookings">Bookings</NavLink>}
         </nav>
-        <button className="header-cta" type="button" onClick={openProfile}>
-          {user ? `${user.name} · Profile` : 'Login / Sign up'}
-        </button>
+        <div className="header-right-group">
+          <span className="location-pill market-clock" title="Live market date and time">
+            <span aria-hidden="true">🕒</span>
+            {now.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+            {' · '}
+            {now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+          </span>
+          <button className="header-cta" type="button" onClick={openProfile}>
+            {user ? `${user.name} · Profile` : 'Login / Sign up'}
+          </button>
+        </div>
       </header>
 
       {showAuthModal && (
