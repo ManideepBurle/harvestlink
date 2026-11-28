@@ -11,6 +11,15 @@ npm run dev
 
 Create a production build with `npm run build`.
 
+## Voice listing
+
+Voice listing uses the browser's built-in speech recognition service, which
+requires an internet connection and is not available in every browser or
+region. Use a supported browser such as Chrome or Edge, open the app on
+`localhost` or over HTTPS, and allow microphone access. If the browser's
+speech service is unavailable, the harvest description can still be entered
+manually.
+
 ## App structure
 
 - `src/app` contains the app shell and routes.

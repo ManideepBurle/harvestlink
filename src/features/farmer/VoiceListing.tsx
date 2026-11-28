@@ -361,7 +361,7 @@ export function VoiceListing() {
           'audio-capture':
             'No microphone was found. Check your microphone connection.',
           network:
-            'Speech recognition network error. Check your internet connection.',
+            'Your browser could not connect to its speech recognition service. This service requires internet access and may be unavailable even when other sites load. Try again in Chrome or Edge on HTTPS or localhost, check your connection, and allow microphone access. You can also type your description below.',
           aborted: 'Voice recording was cancelled.',
         }
 
