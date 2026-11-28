@@ -39,7 +39,7 @@ export function VoiceListing() {
       <p>Use your voice to capture the details, then finish your listing when you’re ready.</p>
       <label className="voice-input">Harvest description<textarea rows={5} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Describe what’s fresh on your farm today..." /></label>
       {supported ? <button className={`voice-button ${listening ? 'is-listening' : ''}`} onClick={startListening} type="button"><span aria-hidden="true">{listening ? '◉' : '🎙'}</span>{listening ? 'Listening…' : 'Start speaking'}</button> : <p className="voice-hint">Voice input isn’t available in this browser. You can type your description above.</p>}
-      <Link className="button button--primary" to="/farmer/harvest/new">Continue to listing details <span aria-hidden="true">→</span></Link>
+      <Link className="button button--primary" to="/farmer/harvest/new" state={{ description }}>Continue to listing details <span aria-hidden="true">→</span></Link>
     </section>
   )
 }

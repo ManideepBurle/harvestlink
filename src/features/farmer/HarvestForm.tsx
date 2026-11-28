@@ -1,55 +1,92 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '../../components/Button'
-import { addHarvest } from '../services/harvestService'
-import type { Harvest } from '../types'
+import { getCurrentUser } from '../services/authService'
+import { addListing } from '../services/harvestService'
+
+function localDateString(date: Date): string {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
 
 export function HarvestForm() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const user = getCurrentUser()
   const [error, setError] = useState('')
+  const initialDescription = typeof location.state?.description === 'string' ? location.state.description : ''
+  const today = localDateString(new Date())
+  const maxDate = new Date()
+  maxDate.setDate(maxDate.getDate() + 7)
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const data = new FormData(event.currentTarget)
-    const price = Number(data.get('price'))
-    const quantity = Number(data.get('quantity'))
-    if (!Number.isFinite(price) || price <= 0 || !Number.isInteger(quantity) || quantity < 1) {
-      setError('Enter a price greater than zero and a whole-number quantity.')
+    setError('')
+    if (!user || user.role !== 'farmer' || !user.farmName) {
+      setError('Save a farmer profile with your farm name before publishing a listing.')
       return
     }
 
-    const harvest: Harvest = {
-      id: `harvest-${Date.now()}`,
-      name: String(data.get('name')).trim(),
-      description: String(data.get('description')).trim(),
-      category: String(data.get('category')),
-      price,
-      unit: String(data.get('unit')),
-      quantity,
-      location: String(data.get('location')).trim(),
-      farmerId: 'maria-garcia',
-      imageUrl: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=900&q=85',
-      availableFrom: 'Today',
+    const data = new FormData(event.currentTarget)
+    const cropName = String(data.get('cropName')).trim()
+    const notes = String(data.get('notes')).trim()
+    const locationName = String(data.get('location')).trim()
+    const yieldKg = Number(data.get('yieldKg'))
+    const pricePerKg = Number(data.get('pricePerKg'))
+    const harvestDate = String(data.get('harvestDate'))
+    if (!cropName || !notes || !locationName ||
+        !Number.isInteger(yieldKg) || yieldKg < 1 ||
+        !Number.isFinite(pricePerKg) || pricePerKg <= 0 ||
+        !harvestDate) {
+      setError('Enter the crop, notes, location, a whole-number yield, a valid price, and harvest date.')
+      return
     }
-    addHarvest(harvest)
-    navigate('/farmer')
+
+    try {
+      addListing({
+        farmerId: user.id,
+        farmerName: user.name,
+        farmName: user.farmName,
+        location: locationName,
+        cropName,
+        category: String(data.get('category')),
+        yieldKg,
+        pricePerKg,
+        harvestDate: new Date(`${harvestDate}T12:00:00`).toISOString(),
+        photoUrl: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=900&q=85',
+        notes,
+      })
+      navigate('/farmer')
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Unable to publish this harvest.')
+    }
   }
 
   return (
     <section className="form-page">
-      <span className="eyebrow">SHARE WHAT’S GROWING</span><h1>List a harvest</h1><p>Tell your neighbors what’s fresh and ready to pick up.</p>
+      <span className="eyebrow">SHARE WHAT’S GROWING</span>
+      <h1>List a harvest</h1>
+      <p>Tell your neighbors what’s fresh and ready to pick up.</p>
       <form className="booking-form listing-form" onSubmit={handleSubmit}>
-        <label>Harvest name<input name="name" placeholder="e.g. Heirloom tomatoes" required /></label>
-        <label>Description<textarea name="description" rows={3} placeholder="What makes this harvest special?" required /></label>
+        <label>Crop name<input name="cropName" placeholder="e.g. Heirloom tomatoes" required /></label>
+        <label>Harvest notes<textarea name="notes" rows={3} defaultValue={initialDescription} placeholder="What makes this harvest special?" required /></label>
         <div className="form-row">
-          <label>Category<select name="category" defaultValue="Vegetables"><option>Vegetables</option><option>Fruit</option><option>Herbs</option><option>Flowers</option><option>Other</option></select></label>
-          <label>Unit<select name="unit" defaultValue="lb"><option>lb</option><option>bunch</option><option>basket</option><option>dozen</option></select></label>
+          <label>Category
+            <select name="category" defaultValue="Vegetables">
+              <option>Vegetables</option><option>Fruit</option><option>Grains & Corn</option><option>Herbs</option><option>Other</option>
+            </select>
+          </label>
+          <label>Harvest date
+            <input name="harvestDate" type="date" min={today} max={localDateString(maxDate)} required />
+          </label>
         </div>
         <div className="form-row">
-          <label>Price per unit ($)<input name="price" type="number" min="0.01" step="0.01" required /></label>
-          <label>Quantity available<input name="quantity" type="number" min="1" step="1" required /></label>
+          <label>Total yield (kg)<input name="yieldKg" type="number" min="1" step="1" required /></label>
+          <label>Price per kg (₹)<input name="pricePerKg" type="number" min="0.01" step="0.01" required /></label>
         </div>
-        <label>Farm location<input name="location" placeholder="City, State" required /></label>
+        <label>Farm location<input name="location" defaultValue={user?.location ?? ''} required /></label>
         {error && <p className="form-error" role="alert">{error}</p>}
         <Button type="submit">Publish harvest <span aria-hidden="true">→</span></Button>
       </form>

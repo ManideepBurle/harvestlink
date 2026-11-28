@@ -1,41 +1,68 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Button } from '../../components/Button'
+import type { HarvestListing } from '../types'
+import { getCurrentUser } from '../services/authService'
 import { createBooking } from '../services/bookingService'
-import type { Harvest } from '../types'
 
-export function BookingForm({ harvest }: { harvest: Harvest }) {
-  const navigate = useNavigate()
-  const [message, setMessage] = useState('')
+export function BookingForm({ listing }: { listing: HarvestListing }) {
+  const [buyerName, setBuyerName] = useState(() => getCurrentUser()?.name ?? '')
+  const [buyerEmail, setBuyerEmail] = useState(() => getCurrentUser()?.email ?? '')
+  const [quantityKg, setQuantityKg] = useState(1)
+  const [note, setNote] = useState('')
+  const [confirmation, setConfirmation] = useState('')
+  const [error, setError] = useState('')
+  const estimatedTotal = quantityKg * listing.pricePerKg
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const formData = new FormData(event.currentTarget)
-    const quantity = Number(formData.get('quantity'))
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > harvest.quantity) {
-      setMessage(`Choose a whole number between 1 and ${harvest.quantity}.`)
-      return
+    setError('')
+    try {
+      const currentUser = getCurrentUser()
+      const booking = createBooking({
+        listingId: listing.id,
+        buyerId: currentUser?.id,
+        buyerName,
+        buyerEmail,
+        quantityKg,
+        pickupOrDeliveryNote: note,
+      })
+      setConfirmation(`Pre-order ${booking.id} placed for ${booking.quantityKg} kg.`)
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : 'Unable to place this pre-order.')
     }
-
-    const booking = createBooking({
-      harvestId: harvest.id,
-      buyerName: String(formData.get('buyerName')).trim(),
-      quantity,
-      pickupDate: String(formData.get('pickupDate')),
-    })
-    navigate(`/bookings/${booking.id}`)
   }
 
   return (
-    <form className="booking-form" onSubmit={handleSubmit}>
-      <h2>Reserve your harvest</h2>
-      <label>Your name<input name="buyerName" required autoComplete="name" /></label>
-      <div className="form-row">
-        <label>Quantity<input name="quantity" type="number" min="1" max={harvest.quantity} defaultValue="1" required /></label>
-        <label>Pickup date<input name="pickupDate" type="date" min={new Date().toISOString().slice(0, 10)} required /></label>
+    <form onSubmit={handleSubmit} className="booking-form">
+      <h2>Pre-order {listing.cropName}</h2>
+      <p className="booking-price">₹{listing.pricePerKg} per kg · {listing.availableKg} kg available</p>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {confirmation && <p className="form-success" role="status">{confirmation}</p>}
+      <label>Your name
+        <input type="text" value={buyerName} onChange={(event) => setBuyerName(event.target.value)} required autoComplete="name" />
+      </label>
+      <label>Email
+        <input type="email" value={buyerEmail} onChange={(event) => setBuyerEmail(event.target.value)} required autoComplete="email" />
+      </label>
+      <label>Quantity (kg)
+        <input
+          type="number"
+          min={1}
+          max={listing.availableKg}
+          step={1}
+          value={quantityKg}
+          onChange={(event) => setQuantityKg(Number(event.target.value))}
+          required
+        />
+      </label>
+      <label>Pickup / delivery note
+        <input type="text" value={note} onChange={(event) => setNote(event.target.value)} placeholder="Optional instructions" />
+      </label>
+      <div className="booking-submit-row">
+        <strong>Total: ₹{estimatedTotal.toFixed(2)}</strong>
+        <button className="button button--primary" type="submit" disabled={listing.availableKg <= 0 || Boolean(confirmation)}>
+          {listing.availableKg <= 0 ? 'Sold out' : 'Confirm pre-order'}
+        </button>
       </div>
-      {message && <p className="form-error" role="alert">{message}</p>}
-      <Button type="submit">Request this harvest <span aria-hidden="true">→</span></Button>
     </form>
   )
 }

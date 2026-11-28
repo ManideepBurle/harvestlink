@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom'
 import { ProductCard } from '../../components/ProductCard'
-import { getHarvests } from '../services/harvestService'
+import { getListings } from '../services/harvestService'
 
 export function Marketplace() {
-  const listings = getHarvests()
+  const listings = getListings()
 
   return (
     <>
@@ -26,7 +26,9 @@ export function Marketplace() {
           <span className="location-pill"><span aria-hidden="true">⌖</span> Bay Area, California</span>
         </div>
         <div className="product-grid">
-          {listings.map((harvest) => <ProductCard key={harvest.id} harvest={harvest} />)}
+          {listings.length
+            ? listings.map((listing) => <ProductCard key={listing.id} listing={listing} />)
+            : <p className="empty-state">No harvests are listed yet. Check back soon.</p>}
         </div>
       </section>
     </>

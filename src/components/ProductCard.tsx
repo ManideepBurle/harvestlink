@@ -1,4 +1,3 @@
-
 import { Link } from 'react-router-dom'
 import type { HarvestListing } from '../features/types'
 
@@ -7,20 +6,31 @@ type ProductCardProps = {
 }
 
 export function ProductCard({ listing }: ProductCardProps) {
-  const daysLeft = Math.max(
-    0,
-    Math.ceil(
-      (new Date(listing.harvestDate).getTime() - Date.now()) /
-      (1000 * 60 * 60 * 24)
-    )
-  )
+  const harvestDate = new Date(listing.harvestDate)
+  const isValidDate = !Number.isNaN(harvestDate.getTime())
+
+  const daysLeft = isValidDate
+    ? Math.max(
+        0,
+        Math.ceil(
+          (harvestDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24)
+        )
+      )
+    : null
+
+  const formattedDate = isValidDate
+    ? harvestDate.toLocaleDateString(undefined, {
+        month: 'short',
+        day: 'numeric',
+      })
+    : 'Date to be confirmed'
 
   return (
     <article className="product-card">
-
       <Link
         className="product-image-link"
         to={`/products/${listing.id}`}
+        aria-label={`View ${listing.cropName}`}
       >
         {listing.photoUrl ? (
           <img
@@ -40,12 +50,9 @@ export function ProductCard({ listing }: ProductCardProps) {
       </Link>
 
       <div className="product-card-body">
-
         <div className="product-title-row">
           <h3>
-            <Link to={`/products/${listing.id}`}>
-              {listing.cropName}
-            </Link>
+            <Link to={`/products/${listing.id}`}>{listing.cropName}</Link>
           </h3>
 
           <span className="product-price">
@@ -55,30 +62,25 @@ export function ProductCard({ listing }: ProductCardProps) {
         </div>
 
         <p className="product-location">
-          {listing.location}
+          {listing.location} · Harvest {formattedDate}
         </p>
 
-        <p>
-          Farmer: {listing.farmerName}
-        </p>
+        {listing.notes && (
+          <p className="product-description">{listing.notes}</p>
+        )}
 
-        <p>
-          Available: {listing.availableKg} kg
-        </p>
+        <p>Farmer: {listing.farmerName}</p>
+        <p>Available: {listing.availableKg} kg</p>
 
-        <p className="harvest-countdown">
-          {daysLeft === 0
-            ? 'Harvest today'
-            : `Harvest in ${daysLeft} days`}
-        </p>
+        {daysLeft !== null && (
+          <p className="harvest-countdown">
+            {daysLeft === 0 ? 'Harvest today' : `Harvest in ${daysLeft} days`}
+          </p>
+        )}
 
-        <Link
-          className="text-link"
-          to={`/farmers/${listing.farmerId}`}
-        >
-          Meet the farmer →
+        <Link className="text-link" to={`/farmers/${listing.farmerId}`}>
+          Meet {listing.farmerName} <span aria-hidden="true">→</span>
         </Link>
-
       </div>
     </article>
   )
